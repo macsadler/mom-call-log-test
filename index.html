@@ -19,9 +19,9 @@
   /* App colors from Dot's design review (not an official MOM brand guide). */
   :root {
     --paper: #F6F1E7; --sheet: #FFFCF6; --ink: #202B33; --muted: #485863;
-    --blue: #173B60; --blue-press: #102D49; --tint: #E8EEF3;
-    --line: #DED3C2; --input-line: #796E60; --focus: #255C88; --brass: #A4773F;
-    --red: #D2342A; --red-text: #B32A21; --error: #9B2C1F; --error-bg: #FBEAE6;
+    --blue: #3366B6; --blue-press: #2A5495; --tint: #E8EEF3;
+    --line: #DED3C2; --input-line: #796E60; --focus: #3366B6; --brass: #A4773F;
+    --red: #EE2C2D; --red-text: #CA2526; --error: #9B2C1F; --error-bg: #FBEAE6;
     --gutter: 20px;
     --serif: Georgia, "Times New Roman", serif;
   }
@@ -35,14 +35,16 @@
   button { cursor: pointer; border: 0; background: none; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   h1, h2, h3, p { overflow-wrap: anywhere; }
-  /* MOM red is an accent only: the dove badge, the test-version dot, and small marks below. */
+  /* MOM red (from the logo) is an accent only: the red in the logo, the test-version dot, and small marks below. */
   input, textarea { caret-color: var(--red); accent-color: var(--red); }
   ::selection { background: #F6D5D1; }
 
-  /* Masthead: dove, title, account. One 1px x 48px brass rule below it. */
+  /* Masthead: MOM logo lockup, title, account. One 1px x 48px brass rule below it. */
   .appbar { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); }
   .appbar-in { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 0 12px; }
-  .dove { width: 44px; height: 44px; border-radius: 50%; flex: none; display: block; }
+  .logo-lockup { height: 64px; width: auto; flex: none; display: block; }
+  .logo-mom { height: 28px; width: auto; flex: none; display: block; }
+  @media (max-width: 360px) { .logo-lockup { height: 56px; } }
   .titles { flex: 1; min-width: 0; }
   .titles h1 { margin: 0; font: 400 1.875rem/2.125rem var(--serif); color: var(--blue); }
   .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1rem; display: grid; place-items: center; flex: none; }
@@ -86,18 +88,18 @@
   .msg:empty { display: none; }
   .form-actions { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 18px -18px -18px; padding: 12px 18px 18px; background: var(--sheet); border-radius: 0 0 14px 14px; }
 
-  /* Sticky toolbar: dove (once stuck), Log a call, Download, search */
-  html { scroll-padding-top: 150px; }
+  /* Sticky toolbar: compact mom mark (once stuck), Log a call, Download, search */
+  html { scroll-padding-top: 140px; }
   .flagwrap { max-width: 640px; margin: 0 auto; padding: 8px var(--gutter) 0; }
   #stick-sentinel { height: 1px; margin-bottom: -1px; }
   .toolbar { position: sticky; top: 0; z-index: 6; background: var(--paper); padding: 10px 0; border-bottom: 1px solid transparent; }
   .toolbar.stuck { box-shadow: 0 2px 5px rgb(32 43 51 / .07); border-bottom-color: var(--line); }
   .toolbar-in { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); display: grid; gap: 8px; }
   .toolbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-  .toolbar-row .primary { flex: 1 1 130px; width: auto; min-height: 56px; padding: 0 12px; }
-  .toolbar-row .dove-sm { display: none; }
-  .toolbar.stuck .dove-sm { display: block; }
-  .secondary.small { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; flex: none; min-height: 48px; padding: 0 14px; font-size: 1rem; line-height: 1.4; margin-left: auto; }
+  .toolbar-row .primary { flex: 1 1 110px; width: auto; min-height: 56px; padding: 0 12px; }
+  .toolbar-row .logo-mom { display: none; }
+  .toolbar.stuck .logo-mom { display: block; }
+  .secondary.small { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; flex: none; min-height: 48px; padding: 0 12px; font-size: 1rem; line-height: 1.4; margin-left: auto; }
   .searchrow input { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
   @media (max-height: 520px) { .toolbar { position: static; } }
   body.logging .toolbar { position: static; box-shadow: none; border-bottom: 0; }
@@ -149,9 +151,9 @@
 </style>
 </head>
 <body>
-<header class="appbar" aria-label="Messengers of Mercy">
+<header class="appbar">
   <div class="appbar-in">
-    <img class="dove" src="icons/dove-badge.png" width="44" height="44" alt="">
+    <img class="logo-lockup" src="icons/logo-lockup.png" width="168" height="64" alt="Messengers of Mercy">
     <div class="titles"><h1>Call log</h1></div>
     <button class="avatar" id="me-avatar" type="button" aria-label="Account" hidden></button>
     <div class="menu" id="menu" hidden><p>Signed in as <b id="menu-name"></b><span id="menu-email"></span></p><button type="button" id="sign-out">Sign out</button></div>
@@ -165,7 +167,7 @@
 <div class="toolbar" id="toolbar" hidden>
   <div class="toolbar-in">
     <div class="toolbar-row">
-      <img class="dove dove-sm" src="icons/dove-badge.png" width="44" height="44" alt="">
+      <img class="logo-mom" src="icons/logo-mom.png" width="99" height="28" alt="">
       <button class="primary" type="button" id="open-log" aria-expanded="false" aria-controls="log-panel">Log a call</button>
       <button type="button" class="secondary small" id="download" aria-label="Download spreadsheet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Download</span></button>
     </div>
