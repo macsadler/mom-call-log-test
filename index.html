@@ -42,9 +42,9 @@
   /* Masthead: MOM logo lockup, title, account. One 1px x 48px brass rule below it. */
   .appbar { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); }
   .appbar-in { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 0 12px; }
-  .logo-lockup { height: 64px; width: auto; flex: none; display: block; }
+  .logo-lockup { height: 40px; width: auto; flex: none; display: block; }
   .logo-mom { height: 28px; width: auto; flex: none; display: block; }
-  @media (max-width: 360px) { .logo-lockup { height: 56px; } }
+  @media (max-width: 360px) { .logo-lockup { height: 36px; } }
   .titles { flex: 1; min-width: 0; }
   .titles h1 { margin: 0; font: 400 1.875rem/2.125rem var(--serif); color: var(--blue); }
   .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1rem; display: grid; place-items: center; flex: none; }
@@ -153,7 +153,7 @@
 <body>
 <header class="appbar">
   <div class="appbar-in">
-    <img class="logo-lockup" src="icons/logo-lockup.png" width="168" height="64" alt="Messengers of Mercy">
+    <img class="logo-lockup" src="icons/logo-mom.png" width="141" height="40" alt="Messengers of Mercy">
     <div class="titles"><h1>Call log</h1></div>
     <button class="avatar" id="me-avatar" type="button" aria-label="Account" hidden></button>
     <div class="menu" id="menu" hidden><p>Signed in as <b id="menu-name"></b><span id="menu-email"></span></p><button type="button" id="sign-out">Sign out</button></div>
