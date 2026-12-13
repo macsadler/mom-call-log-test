@@ -1,4 +1,4 @@
-/* MOM Call Log — installable test app (v3 engine). Test data only. */
+/* MOM Call Log — installable test app (v5: delete / restore). Test data only. */
 (function () {
   "use strict";
   var CFG = window.MOM_CONFIG || {};
@@ -118,10 +118,12 @@
   function assistantOf(e) { var s = String(e.source || ""); return s.indexOf("assistant:") === 0 ? s.slice(10) : ""; }
   function cssEsc(v) { return (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, "\\$&"); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function toast(text) { var t = $("toast"); t.textContent = text; t.hidden = false; $("live").textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 1800); }
+  function toast(text, ms) { var t = $("toast"); t.textContent = text; t.hidden = false; $("live").textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 1800); }
   function resetWhen() { $("when").hidden = true; $("when").value = ""; $("when-now").hidden = false; }
   function check(who, notes) {
-    if (!who || !notes) return "Add who called and what happened.";
+    if (!who && !notes) return "Please fill in who called and what happened.";
+    if (!who) return "Please fill in who called.";
+    if (!notes) return "Please fill in what happened.";
     if (who.length > MAX_WHO) return "That name is too long.";
     if (notes.length > MAX_NOTES) return "That note is too long.";
     return "";
@@ -195,7 +197,7 @@
     $("count").textContent = allEntries.length === 1 ? "1 call" : allEntries.length + " calls";
     var list = $("cards"); list.textContent = ""; lastGroup = ""; renderedUpTo = 0;
     if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
-    if (!shownList.length) { list.appendChild(el("li", "empty", q ? "Nothing matches \u201c" + $("search").value.trim() + "\u201d." : "No calls yet.")); return; }
+    if (!shownList.length) { list.appendChild(el("li", "empty", q ? "Nothing matches \u201c" + $("search").value.trim() + "\u201d." : "No calls yet. Tap Log a call to add the first one.")); return; }
     appendCards(shownList.length > LAZY_ABOVE ? Math.min(Math.max(visibleLimit, PAGE), shownList.length) : shownList.length);
     if (restoreFocusId) { var back = list.querySelector('.card[data-id="' + cssEsc(restoreFocusId) + '"]'); restoreFocusId = null; if (back) back.focus({ preventScroll: true }); }
   }
@@ -232,7 +234,7 @@
     } else {
       at = new Date().toISOString(); // untouched: the moment Save is tapped
     }
-    $("form-msg").textContent = problem; if (problem) return;
+    $("form-msg").textContent = problem; if (problem) { if (!who) $("who").focus(); else if (!notes) $("notes").focus(); return; }
     if (!pendingRequestId) pendingRequestId = newRequestId();
     busy = true; $("save").disabled = true; $("save").textContent = "Saving…";
     api("add", { who: who, notes: notes, at: at, tz: tz(), requestId: pendingRequestId }).then(function (data) {
@@ -263,21 +265,35 @@
     $("edit-writer").textContent = (a ? "For " + e.writer + " \u00b7 Filed by " + a : "Logged by " + e.writer) + ". The writer can't be changed.";
     $("e-who").value = e.who; $("e-notes").value = e.notes;
     var d = new Date(e.at); $("e-when").value = isNaN(d.getTime()) ? "" : toLocalInput(d);
-    $("edit-msg").textContent = ""; $("editor").hidden = false; document.body.style.overflow = "hidden";
+    var may = canModify(e); $("delete-zone").hidden = !may; $("delete-note").hidden = may;
+    $("edit-msg").textContent = ""; $("editor").hidden = false; document.body.style.overflow = "hidden"; $("sheet").scrollTop = 0;
     $("edit-title").focus({ preventScroll: true });
   }
   function closeEditor() {
     var id = editing && editing.id; editing = null; $("editor").hidden = true; document.body.style.overflow = "";
     if (id) { var c = document.querySelector('#cards .card[data-id="' + cssEsc(id) + '"]'); if (c) c.focus({ preventScroll: true }); else restoreFocusId = id; }
   }
+  function topDialog() {
+    if (!$("confirm").hidden) return { root: $("confirm-box"), first: $("confirm-box") };
+    if (!$("deleted").hidden) return { root: $("deleted-sheet"), first: $("deleted-title") };
+    if (!$("editor").hidden) return { root: $("sheet"), first: $("edit-title") };
+    return null;
+  }
   function trapTab(ev) {
-    if (ev.key !== "Tab" || $("editor").hidden) return;
-    var f = Array.prototype.filter.call($("sheet").querySelectorAll("input, textarea, button"), function (n) { return !n.disabled && !n.hidden && n.offsetParent !== null; });
+    if (ev.key !== "Tab") return;
+    var d = topDialog(); if (!d) return;
+    var f = Array.prototype.filter.call(d.root.querySelectorAll("input, textarea, button"), function (n) { return !n.disabled && !n.hidden && n.offsetParent !== null; });
     if (!f.length) return;
     var first = f[0], last = f[f.length - 1], cur = document.activeElement;
-    if (ev.shiftKey && (cur === first || cur === $("edit-title") || cur === $("sheet"))) { ev.preventDefault(); last.focus(); }
+    if (ev.shiftKey && (cur === first || cur === d.first || cur === d.root)) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && cur === last) { ev.preventDefault(); first.focus(); }
-    else if (!$("sheet").contains(cur)) { ev.preventDefault(); first.focus(); }
+    else if (!d.root.contains(cur)) { ev.preventDefault(); first.focus(); }
+  }
+  function onEscape(ev) {
+    if (ev.key !== "Escape") return;
+    if (!$("confirm").hidden) closeConfirm();
+    else if (!$("deleted").hidden) closeDeleted();
+    else if (!$("editor").hidden) closeEditor();
   }
   // Keep the field being typed in, and the Save button, above the on-screen keyboard.
   function keepVisible(ev) {
@@ -297,7 +313,7 @@
       else if (!unchanged && d.getTime() > Date.now() + FUTURE_SLACK_MS) problem = problem || "That time is in the future. Please check the date and time.";
       else if (!unchanged) at = d.toISOString();
     }
-    $("edit-msg").textContent = problem; if (problem) return;
+    $("edit-msg").textContent = problem; if (problem) { if (!who) $("e-who").focus(); else if (!notes) $("e-notes").focus(); return; }
     busy = true; $("edit-save").disabled = true; $("edit-save").textContent = "Saving…";
     api("update", { id: editing.id, who: who, notes: notes, at: at, tz: tz() }).then(function (data) {
       var saved = data.entry;
@@ -305,6 +321,95 @@
       var sid = saved.id; closeEditor(); restoreFocusId = sid; renderCards(); toast("Changes saved");
     }).catch(function (err) { if (err && err.auth) closeEditor(); handleError(err, $("edit-msg")); })
       .then(function () { busy = false; $("edit-save").disabled = false; $("edit-save").textContent = "Save changes"; });
+  }
+
+  /* ---------- delete this call (soft delete) and Recently deleted ---------- */
+  var confirmTarget = null, confirmOpener = null, deletedOpener = null, deletedEntries = [];
+  function canModify(e) {
+    return !!me && (me.isAdmin === true || String(e.writerEmail || "").toLowerCase() === String(me.email || "").toLowerCase());
+  }
+  function fullWhen(iso) {
+    var d = new Date(iso); if (isNaN(d.getTime())) return String(iso || "");
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + " at " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  function openConfirm() {
+    if (!editing || !canModify(editing)) return;
+    confirmTarget = editing; confirmOpener = document.activeElement;
+    $("confirm-text").textContent = "Delete the call from " + editing.who + " on " + fullWhen(editing.at) + "?";
+    $("confirm-msg").textContent = ""; $("confirm").hidden = false;
+    $("confirm-cancel").focus({ preventScroll: true });
+  }
+  function closeConfirm() {
+    $("confirm").hidden = true; confirmTarget = null;
+    if (confirmOpener && document.contains(confirmOpener)) confirmOpener.focus({ preventScroll: true });
+    confirmOpener = null;
+  }
+  function doDelete() {
+    if (busy || !confirmTarget) return;
+    var target = confirmTarget;
+    busy = true; $("confirm-delete").disabled = true; $("confirm-delete").textContent = "Deleting…";
+    api("delete", { id: target.id }).then(function () {
+      allEntries = allEntries.filter(function (x) { return x.id !== target.id; });
+      confirmOpener = null; closeConfirm(); closeEditor(); restoreFocusId = null; renderCards();
+      $("open-log").focus({ preventScroll: true });
+      toast("Call deleted. You can restore it from Recently deleted.", 3600);
+    }).catch(function (err) {
+      if (err && err.auth) { confirmOpener = null; closeConfirm(); closeEditor(); }
+      handleError(err, $("confirm-msg"));
+    }).then(function () { busy = false; $("confirm-delete").disabled = false; $("confirm-delete").textContent = "Delete"; });
+  }
+
+  function renderDeleted() {
+    var list = $("deleted-list"); list.textContent = "";
+    if (!deletedEntries.length) { list.appendChild(el("li", "empty", "Nothing has been deleted in the last 30 days.")); return; }
+    deletedEntries.forEach(function (e) {
+      var li = el("li", "dcard");
+      li.setAttribute("data-id", e.id);
+      li.appendChild(el("h4", "name", e.who));
+      li.appendChild(el("p", "when", "Call on " + fullWhen(e.at)));
+      var by = el("p", "by"); by.appendChild(document.createTextNode("Deleted by ")); by.appendChild(el("b", "", e.deletedBy || "someone")); by.appendChild(document.createTextNode(" \u00b7 " + formatWhen(e.deletedAt)));
+      li.appendChild(by);
+      if (canModify(e)) {
+        var b = el("button", "secondary restore", "Restore"); b.type = "button"; b.setAttribute("aria-label", "Restore the call from " + e.who);
+        b.addEventListener("click", function () { doRestore(e, b); });
+        li.appendChild(b);
+      } else {
+        li.appendChild(el("p", "by note", "Only the person who wrote this call, or an admin, can restore it."));
+      }
+      list.appendChild(li);
+    });
+  }
+  function openDeleted(opener) {
+    deletedOpener = opener || document.activeElement; $("menu").hidden = true;
+    $("deleted-msg").textContent = ""; deletedEntries = [];
+    var list = $("deleted-list"); list.textContent = ""; list.appendChild(el("li", "empty", "Loading…"));
+    $("deleted").hidden = false; document.body.style.overflow = "hidden";
+    $("deleted-title").focus({ preventScroll: true });
+    api("list_deleted").then(function (data) {
+      deletedEntries = data.entries || []; renderDeleted();
+    }).catch(function (err) {
+      if (err && err.auth) closeDeleted();
+      list.textContent = ""; handleError(err, $("deleted-msg"));
+    });
+  }
+  function closeDeleted() {
+    $("deleted").hidden = true; document.body.style.overflow = ($("editor").hidden ? "" : "hidden");
+    if (deletedOpener && document.contains(deletedOpener)) deletedOpener.focus({ preventScroll: true });
+    deletedOpener = null;
+  }
+  function doRestore(e, btn) {
+    if (busy) return;
+    busy = true; btn.disabled = true; btn.textContent = "Restoring…"; $("deleted-msg").textContent = "";
+    api("restore", { id: e.id }).then(function (data) {
+      var back = data.entry;
+      deletedEntries = deletedEntries.filter(function (x) { return x.id !== e.id; });
+      if (!allEntries.some(function (x) { return x.id === back.id; })) allEntries.push(back);
+      renderDeleted(); renderCards(); toast("Call restored");
+      $("deleted-close").focus({ preventScroll: true });
+    }).catch(function (err) {
+      if (err && err.auth) closeDeleted();
+      btn.disabled = false; btn.textContent = "Restore"; handleError(err, $("deleted-msg"));
+    }).then(function () { busy = false; });
   }
 
   /* ---------- Excel ---------- */
@@ -360,7 +465,15 @@
   $("edit-form").addEventListener("submit", onEditSave);
   $("edit-cancel").addEventListener("click", closeEditor);
   $("editor").addEventListener("click", function (ev) { if (ev.target === $("editor")) closeEditor(); });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("editor").hidden) closeEditor(); });
+  document.addEventListener("keydown", onEscape);
+  $("delete-call").addEventListener("click", openConfirm);
+  $("confirm-cancel").addEventListener("click", closeConfirm);
+  $("confirm-delete").addEventListener("click", doDelete);
+  $("confirm").addEventListener("click", function (ev) { if (ev.target === $("confirm")) closeConfirm(); });
+  $("open-deleted").addEventListener("click", function () { openDeleted($("open-deleted")); });
+  $("menu-deleted").addEventListener("click", function () { openDeleted($("me-avatar")); });
+  $("deleted-close").addEventListener("click", closeDeleted);
+  $("deleted").addEventListener("click", function (ev) { if (ev.target === $("deleted")) closeDeleted(); });
   $("change-time").addEventListener("click", function () { $("when").value = toLocalInput(new Date()); $("when").max = toLocalInput(new Date(Date.now() + FUTURE_SLACK_MS)); $("when-now").hidden = true; $("when").hidden = false; $("when").focus(); });
   $("search").addEventListener("input", function () { visibleLimit = PAGE; renderCards(); });
   $("download").addEventListener("click", downloadXlsx);
@@ -371,7 +484,7 @@
   function onlineState() { $("offline").hidden = navigator.onLine !== false; }
   window.addEventListener("online", function () { onlineState(); if (me) load(); });
   window.addEventListener("offline", onlineState);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && me && !busy && $("editor").hidden) load(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && me && !busy && $("editor").hidden && $("deleted").hidden && $("confirm").hidden) load(); });
   onlineState();
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(function (es) { var e = es[es.length - 1]; $("toolbar").classList.toggle("stuck", !e.isIntersecting && e.boundingClientRect.top < 0); }).observe($("stick-sentinel"));

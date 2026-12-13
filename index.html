@@ -147,6 +147,30 @@
   .sheet .actions { position: sticky; bottom: 0; display: grid; gap: 8px; margin-top: 18px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--sheet); }
 
   .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 999px; font-weight: 600; font-size: 1rem; box-shadow: 0 2px 8px rgb(32 43 51 / .25); max-width: calc(100% - 32px); }
+
+  /* Delete this call: quiet, separate from Save */
+  .delete-zone { margin-top: 4px; padding: 10px 0 calc(22px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); text-align: center; }
+  .delete-link { min-height: 48px; padding: 0 16px; color: var(--red-text); font-weight: 600; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 3px; }
+  .delete-note { margin: 4px 0 0; padding: 12px 0 calc(22px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: 1rem; line-height: 1.4375; text-align: center; }
+  .confirm-back { z-index: 40; align-items: center; padding: 20px; }
+  .confirm-box { width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 20px rgb(32 43 51 / .25); padding: 22px 20px 14px; }
+  .confirm-box:focus { outline: none; }
+  .confirm-text { margin: 0; font: 400 1.3125rem/1.4 var(--serif); color: var(--ink); }
+  .confirm-actions { display: grid; gap: 8px; margin-top: 18px; }
+  .danger-btn { min-height: 56px; border-radius: 14px; background: var(--red-text); color: #fff; font-weight: 700; font-size: 1.125rem; }
+  .danger-btn:active { background: #A81E1F; }
+  .danger-btn:disabled { opacity: .7; }
+  .menu .menu-alt { margin-bottom: 8px; }
+  .foot { margin: 16px 0 0; text-align: center; }
+  .textlink { min-height: 48px; padding: 0 16px; color: var(--blue); font-weight: 600; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 3px; }
+  #deleted-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+  .dcard { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .dcard .name { margin: 0; font-size: 1.1875rem; line-height: 1.3; font-weight: 600; }
+  .dcard .when { margin: 2px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.4375; }
+  .dcard .by { margin-top: 4px; }
+  .dcard .restore { margin-top: 12px; }
+  #deleted-list .empty { background: transparent; border: 0; }
+  .sheet #deleted-msg { margin-top: 10px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
@@ -156,7 +180,7 @@
     <img class="logo-lockup" src="icons/logo-mom.png" width="141" height="40" alt="Messengers of Mercy">
     <div class="titles"><h1>Call log</h1></div>
     <button class="avatar" id="me-avatar" type="button" aria-label="Account" hidden></button>
-    <div class="menu" id="menu" hidden><p>Signed in as <b id="menu-name"></b><span id="menu-email"></span></p><button type="button" id="sign-out">Sign out</button></div>
+    <div class="menu" id="menu" hidden><p>Signed in as <b id="menu-name"></b><span id="menu-email"></span></p><button type="button" id="menu-deleted" class="menu-alt">Recently deleted</button><button type="button" id="sign-out">Sign out</button></div>
   </div>
   <div class="rule" aria-hidden="true"></div>
 </header>
@@ -219,6 +243,7 @@
     <section aria-labelledby="past-title">
       <div class="section-head"><h2 id="past-title">Calls</h2><span class="count" id="count"></span></div>
       <ul id="cards"></ul>
+      <p class="foot"><button type="button" class="textlink" id="open-deleted">Recently deleted</button></p>
     </section>
   </div>
 </main>
@@ -238,6 +263,30 @@
         <button class="ghost" type="button" id="edit-cancel">Cancel</button>
       </div>
     </form>
+    <div class="delete-zone" id="delete-zone"><button type="button" class="delete-link" id="delete-call">Delete this call</button></div>
+    <p class="delete-note" id="delete-note" hidden>Only the person who wrote this call, or an admin, can delete it.</p>
+  </div>
+</div>
+
+<div class="sheet-back confirm-back" id="confirm" hidden>
+  <div class="confirm-box" id="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" tabindex="-1">
+    <p class="confirm-text" id="confirm-text"></p>
+    <p class="msg" id="confirm-msg" role="status"></p>
+    <div class="confirm-actions">
+      <button type="button" class="danger-btn" id="confirm-delete">Delete</button>
+      <button type="button" class="ghost" id="confirm-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="deleted" hidden>
+  <div class="sheet" id="deleted-sheet" role="dialog" aria-modal="true" aria-labelledby="deleted-title" tabindex="-1">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="deleted-title" tabindex="-1">Recently deleted</h2>
+    <p class="who-wrote">Calls deleted in the last 30 days. Tap Restore to bring one back.</p>
+    <p class="msg" id="deleted-msg" role="status"></p>
+    <ul id="deleted-list"></ul>
+    <div class="actions"><button type="button" class="secondary" id="deleted-close">Close</button></div>
   </div>
 </div>
 
