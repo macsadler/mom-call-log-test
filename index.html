@@ -119,6 +119,12 @@
   .edit-btn { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1.0625rem; }
   .card .when { margin: 2px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.4375; font-variant-numeric: tabular-nums; }
   .card .notes { margin: 10px 0 0; font-size: 1.125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .card .bi { margin: 10px 0 0; display: grid; gap: 10px; }
+  .card .lang { padding: 10px 12px; border-radius: 10px; background: var(--tint); border-left: 4px solid var(--line); }
+  .card .lang-ko { border-left-color: var(--red); }
+  .card .lang-en { background: #F6F1E7; }
+  .card .lang-label { margin: 0 0 4px; color: var(--muted); font-size: .875rem; font-weight: 700; letter-spacing: .02em; }
+  .card .lang .notes { margin: 0; -webkit-line-clamp: 6; line-clamp: 6; word-break: keep-all; overflow-wrap: anywhere; }
   .card-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .by, .edited { margin: 0; font-size: 1rem; line-height: 1.4375; color: var(--muted); }
   .by b { color: var(--ink); font-weight: 600; }
@@ -255,7 +261,11 @@
     <p class="who-wrote" id="edit-writer"></p>
     <form id="edit-form" novalidate>
       <div class="field"><label for="e-who">Who</label><input id="e-who" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"></div>
-      <div class="field"><label for="e-notes">What happened</label><textarea id="e-notes" rows="6" autocomplete="off" autocapitalize="sentences"></textarea></div>
+      <div class="field" id="e-plain"><label for="e-notes">What happened</label><textarea id="e-notes" rows="6" autocomplete="off" autocapitalize="sentences"></textarea></div>
+      <div id="e-bi" hidden>
+        <div class="field"><label for="e-ko">한국어 · Korean (original)</label><textarea id="e-ko" lang="ko" rows="6" autocomplete="off"></textarea></div>
+        <div class="field"><label for="e-en">English (translation)</label><textarea id="e-en" lang="en" rows="6" autocomplete="off" autocapitalize="sentences"></textarea></div>
+      </div>
       <div class="field"><label for="e-when">When</label><input id="e-when" type="datetime-local" step="60"></div>
       <p class="msg" id="edit-msg" role="status"></p>
       <div class="actions">

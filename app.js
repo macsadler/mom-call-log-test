@@ -1,4 +1,4 @@
-/* MOM Call Log — installable test app (v5: delete / restore). Test data only. */
+/* MOM Call Log — installable test app (v6: Korean + English calls). Test data only. */
 (function () {
   "use strict";
   var CFG = window.MOM_CONFIG || {};
@@ -143,6 +143,7 @@
     if (sameDay(d, new Date(now.getTime() - 86400000))) return "Yesterday";
     return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   }
+  function isBi(e) { return !!(e && (e.notesKo || e.notesEn)); }
   function makeCard(e) {
     var li = el("li", ""), card = el("div", "card"); card.tabIndex = 0; card.setAttribute("role", "button");
     card.setAttribute("data-id", e.id); card.setAttribute("aria-label", "Edit call with " + e.who + ", " + formatWhen(e.at));
@@ -151,7 +152,17 @@
     top.appendChild(el("span", "edit-btn", "Edit")); // looks like a button; the whole card is the one focus stop
     card.appendChild(top);
     card.appendChild(el("p", "when", formatWhen(e.at)));
-    card.appendChild(el("p", "notes", e.notes));
+    if (isBi(e)) {
+      var bi = el("div", "bi");
+      [["ko", "한국어 · Korean", e.notesKo], ["en", "English", e.notesEn]].forEach(function (x) {
+        if (!x[2]) return;
+        var blk = el("div", "lang lang-" + x[0]);
+        blk.appendChild(el("p", "lang-label", x[1]));
+        var t = el("p", "notes", x[2]); t.setAttribute("lang", x[0]); blk.appendChild(t);
+        bi.appendChild(blk);
+      });
+      card.appendChild(bi);
+    } else card.appendChild(el("p", "notes", e.notes));
     var foot = el("div", "card-foot"), a = assistantOf(e), by = el("p", "by");
     if (a) { by.appendChild(document.createTextNode("For ")); by.appendChild(el("b", "", e.writer)); by.appendChild(document.createTextNode(" \u00b7 ")); by.appendChild(el("span", "filed", "Filed by " + a)); }
     else { by.appendChild(document.createTextNode("Logged by ")); by.appendChild(el("b", "", e.writer)); }
@@ -192,7 +203,7 @@
   function renderCards() {
     var q = $("search").value.trim().toLowerCase();
     shownList = allEntries.slice().sort(byNewest).filter(function (e) {
-      return !q || [e.who, e.notes, e.writer, e.editedBy].some(function (v) { return String(v || "").toLowerCase().indexOf(q) !== -1; });
+      return !q || [e.who, e.notes, e.notesKo, e.notesEn, e.writer, e.editedBy].some(function (v) { return String(v || "").toLowerCase().indexOf(q) !== -1; });
     });
     $("count").textContent = allEntries.length === 1 ? "1 call" : allEntries.length + " calls";
     var list = $("cards"); list.textContent = ""; lastGroup = ""; renderedUpTo = 0;
@@ -264,6 +275,8 @@
     var a = assistantOf(e);
     $("edit-writer").textContent = (a ? "For " + e.writer + " \u00b7 Filed by " + a : "Logged by " + e.writer) + ". The writer can't be changed.";
     $("e-who").value = e.who; $("e-notes").value = e.notes;
+    var bi = isBi(e); $("e-plain").hidden = bi; $("e-bi").hidden = !bi;
+    $("e-ko").value = e.notesKo || ""; $("e-en").value = e.notesEn || "";
     var d = new Date(e.at); $("e-when").value = isNaN(d.getTime()) ? "" : toLocalInput(d);
     var may = canModify(e); $("delete-zone").hidden = !may; $("delete-note").hidden = may;
     $("edit-msg").textContent = ""; $("editor").hidden = false; document.body.style.overflow = "hidden"; $("sheet").scrollTop = 0;
@@ -303,8 +316,10 @@
 
   function onEditSave(ev) {
     ev.preventDefault(); if (busy || !editing) return;
-    var who = $("e-who").value.trim(), notes = $("e-notes").value.trim();
-    var problem = check(who, notes), at = editing.at;
+    var bi = isBi(editing), who = $("e-who").value.trim(), notes = bi ? "" : $("e-notes").value.trim();
+    var ko = bi ? $("e-ko").value.trim() : "", en = bi ? $("e-en").value.trim() : "";
+    var problem = bi ? check(who, ko || en) : check(who, notes), at = editing.at;
+    if (bi && !problem && (ko.length > MAX_NOTES || en.length > MAX_NOTES)) problem = "That note is too long.";
     if ($("e-when").value) {
       var d = fromLocalInput($("e-when").value);
       var orig = new Date(editing.at);
@@ -313,9 +328,9 @@
       else if (!unchanged && d.getTime() > Date.now() + FUTURE_SLACK_MS) problem = problem || "That time is in the future. Please check the date and time.";
       else if (!unchanged) at = d.toISOString();
     }
-    $("edit-msg").textContent = problem; if (problem) { if (!who) $("e-who").focus(); else if (!notes) $("e-notes").focus(); return; }
+    $("edit-msg").textContent = problem; if (problem) { if (!who) $("e-who").focus(); else if (bi) $("e-ko").focus(); else if (!notes) $("e-notes").focus(); return; }
     busy = true; $("edit-save").disabled = true; $("edit-save").textContent = "Saving…";
-    api("update", { id: editing.id, who: who, notes: notes, at: at, tz: tz() }).then(function (data) {
+    api("update", bi ? { id: editing.id, who: who, notesKo: ko, notesEn: en, at: at, tz: tz() } : { id: editing.id, who: who, notes: notes, at: at, tz: tz() }).then(function (data) {
       var saved = data.entry;
       allEntries = allEntries.map(function (x) { return x.id === saved.id ? saved : x; });
       var sid = saved.id; closeEditor(); restoreFocusId = sid; renderCards(); toast("Changes saved");
@@ -434,22 +449,22 @@
   function colName(i) { let s = ""; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
   function makeXlsx(rows) {
     const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-    const body = rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => '<c r="' + colName(ci) + (ri + 1) + '" t="inlineStr"' + (ri === 0 ? ' s="1"' : '') + '><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>').join("") + '</row>').join("");
+    const body = rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => '<c r="' + colName(ci) + (ri + 1) + '" t="inlineStr" s="' + (ri === 0 ? 1 : 2) + '"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>').join("") + '</row>').join("");
     return zipStore([
       { name: "[Content_Types].xml", data: x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
       { name: "_rels/.rels", data: x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
       { name: "xl/workbook.xml", data: x + '<workbook ' + ns + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Calls" sheetId="1" r:id="rId1"/></sheets></workbook>' },
       { name: "xl/_rels/workbook.xml.rels", data: x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-      { name: "xl/styles.xml", data: x + '<styleSheet ' + ns + '><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>' },
-      { name: "xl/worksheets/sheet1.xml", data: x + '<worksheet ' + ns + '><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/><col min="3" max="3" width="70" customWidth="1"/><col min="4" max="4" width="26" customWidth="1"/><col min="5" max="5" width="36" customWidth="1"/></cols><sheetData>' + body + '</sheetData></worksheet>' }
+      { name: "xl/styles.xml", data: x + '<styleSheet ' + ns + '><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf fontId="0"/><xf fontId="1" applyFont="1"/><xf fontId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>' },
+      { name: "xl/worksheets/sheet1.xml", data: x + '<worksheet ' + ns + '><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/><col min="3" max="3" width="60" customWidth="1"/><col min="4" max="5" width="55" customWidth="1"/><col min="6" max="6" width="26" customWidth="1"/><col min="7" max="7" width="36" customWidth="1"/><col min="8" max="8" width="18" customWidth="1"/></cols><sheetData>' + body + '</sheetData></worksheet>' }
     ]);
   }
 
   function sheetWhen(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? String(iso || "") : d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
   function downloadXlsx() {
-    var rows = [["When", "Who called", "What happened", "Written by", "Last edited", "Time zone"]];
+    var rows = [["When", "Who called", "What happened", "What happened (Korean / 한국어)", "What happened (English)", "Written by", "Last edited", "Time zone"]];
     allEntries.slice().sort(byNewest).forEach(function (e) {
-      rows.push([sheetWhen(e.at), e.who, e.notes, e.writer + (assistantOf(e) ? " (filed by " + assistantOf(e) + ")" : ""), e.editedBy ? e.editedBy + ", " + sheetWhen(e.editedAt) : "", e.tz || ""]);
+      rows.push([sheetWhen(e.at), e.who, e.notes, e.notesKo || "", e.notesEn || "", e.writer + (assistantOf(e) ? " (filed by " + assistantOf(e) + ")" : ""), e.editedBy ? e.editedBy + ", " + sheetWhen(e.editedAt) : "", e.tz || ""]);
     });
     var url = URL.createObjectURL(makeXlsx(rows)), a = document.createElement("a");
     a.href = url; a.download = "MOM-call-log.xlsx"; document.body.appendChild(a); a.click(); a.remove();
