@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1164ac">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Call log for Messengers of Mercy.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Call log">
+  <meta name="format-detection" content="telephone=no">
+  <title>Call log · Messengers of Mercy</title>
+  <link rel="icon" href="icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root {
+      --blue: #1164ac;
+      --blue-press: #0d548f;
+      --blue-deep: #0e5a9c;
+      --ink: #142033;
+      --muted: #3d4d63;
+      --paper: #f4f7fb;
+      --line: #c9d7e8;
+      --card-line: #d5e2f0;
+      --placeholder: #3e5168;
+      color-scheme: light;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.4;
+      overflow-x: hidden;
+      padding:
+        env(safe-area-inset-top)
+        calc(1.15rem + env(safe-area-inset-right))
+        calc(2.75rem + env(safe-area-inset-bottom))
+        calc(1.15rem + env(safe-area-inset-left));
+    }
+
+    .stripe {
+      height: 6px;
+      background: var(--blue);
+      margin:
+        0
+        calc(-1.15rem - env(safe-area-inset-right))
+        1.4rem
+        calc(-1.15rem - env(safe-area-inset-left));
+    }
+
+    main {
+      max-width: 32rem;
+      margin: 0 auto;
+    }
+
+    [hidden] { display: none !important; }
+
+    h1, h2, h3, p { overflow-wrap: break-word; }
+
+    h1 {
+      margin: 0.1rem 0 0;
+      font-size: 2.05rem;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+    }
+
+    .mark {
+      margin: 0;
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .prompt {
+      margin: 1.6rem 0 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .hint {
+      margin: 1.35rem 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .writing {
+      margin: 1.35rem 0 0;
+      color: var(--muted);
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .writer-name {
+      margin: 0.05rem 0 0;
+      font-size: 1.65rem;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+
+    .field { margin: 1.15rem 0 0; }
+
+    label {
+      display: block;
+      margin: 0 0 0.45rem;
+      font-size: 1.06rem;
+      font-weight: 700;
+    }
+
+    input, textarea, button {
+      font: inherit;
+      max-width: 100%;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(17, 100, 172, 0.2);
+    }
+
+    input[type="text"],
+    input[type="search"],
+    textarea {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    input[type="text"],
+    input[type="search"],
+    input[type="datetime-local"],
+    textarea {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0.85rem 1rem;
+      color: var(--ink);
+      background: #fff;
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      font-size: 1.15rem;
+      line-height: 1.35;
+    }
+
+    input[type="datetime-local"] {
+      min-height: 3.6rem;
+      -webkit-appearance: auto;
+      appearance: auto;
+    }
+
+    textarea {
+      min-height: 9.5rem;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    input::placeholder,
+    textarea::placeholder { color: var(--placeholder); }
+
+    input:focus,
+    textarea:focus {
+      outline: 3px solid rgba(17, 100, 172, 0.35);
+      outline-offset: 1px;
+      border-color: var(--blue);
+    }
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button:focus { outline: none; }
+
+    button:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      margin-top: 1.15rem;
+    }
+
+    .choices button,
+    .save,
+    .download {
+      width: 100%;
+      min-height: 4rem;
+      border-radius: 16px;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .choices button,
+    .save {
+      color: #fff;
+      background: var(--blue);
+      box-shadow: 0 8px 20px rgba(17, 100, 172, 0.22);
+    }
+
+    .choices button:hover,
+    .save:hover { background: var(--blue-deep); }
+
+    .choices button:active,
+    .save:active {
+      background: var(--blue-press);
+      box-shadow: none;
+    }
+
+    #switch {
+      width: auto;
+      min-height: 3rem;
+      margin: 0;
+      padding: 0.4rem 0.15rem 0.4rem 0.7rem;
+      color: var(--blue);
+      background: transparent;
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    .form-message {
+      margin: 0.95rem 0 0;
+      font-size: 1.06rem;
+      font-weight: 700;
+    }
+
+    .form-message:empty { display: none; }
+
+    .save { margin-top: 1rem; }
+
+    button:disabled { opacity: 0.72; }
+
+    .past { margin-top: 2.6rem; }
+
+    .past h2 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+
+    .download {
+      margin-top: 0.85rem;
+      color: var(--blue);
+      background: #fff;
+      border: 2px solid var(--blue);
+    }
+
+    .download:hover { background: #f3f8fc; }
+    .download:active { background: #e7f1fa; }
+
+    #cards {
+      list-style: none;
+      margin: 1rem 0 0;
+      padding: 0;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--card-line);
+      border-radius: 16px;
+      padding: 1.05rem 1.1rem 1.15rem;
+      box-shadow: 0 1px 2px rgba(20, 32, 51, 0.04), 0 10px 24px rgba(17, 100, 172, 0.06);
+    }
+
+    .card + .card { margin-top: 0.75rem; }
+
+    .card h3 {
+      margin: 0;
+      font-size: 1.32rem;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .when, .by {
+      margin: 0.18rem 0 0;
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+
+    .when { font-variant-numeric: tabular-nums; }
+
+    .notes {
+      margin: 0.7rem 0 0;
+      color: var(--ink);
+      font-size: 1.06rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+    }
+
+    .empty {
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    noscript p {
+      margin: 1rem 0 0;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="stripe" aria-hidden="true"></div>
+  <main>
+    <noscript><p>Open this page with JavaScript turned on.</p></noscript>
+
+    <section id="sign-in">
+      <p class="mark">Messengers of Mercy</p>
+      <h1>Call log</h1>
+      <p class="prompt" id="prompt">Who is writing?</p>
+      <div class="choices" id="choices"></div>
+      <p class="hint" id="hint"></p>
+      <p class="form-message" id="sign-in-message" role="status"></p>
+    </section>
+
+    <section id="log" hidden>
+      <div class="top">
+        <div>
+          <p class="mark">Messengers of Mercy</p>
+          <h1>Call log</h1>
+        </div>
+        <button type="button" id="switch">Switch</button>
+      </div>
+      <p class="writing">Writing as</p>
+      <p class="writer-name" id="writer-name"></p>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="who">Who</label>
+          <input id="who" name="who" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Name or number">
+        </div>
+        <div class="field">
+          <label for="when">When</label>
+          <input id="when" name="when" type="datetime-local" step="60">
+        </div>
+        <div class="field">
+          <label for="notes">What happened</label>
+          <textarea id="notes" name="notes" rows="6" autocomplete="off" autocapitalize="sentences" placeholder="What did they say? What did you promise?"></textarea>
+        </div>
+        <p class="form-message" id="form-message" role="status"></p>
+        <button class="save" type="submit" id="save">Save</button>
+      </form>
+
+      <section class="past" aria-labelledby="past-heading">
+        <h2 id="past-heading">Past calls</h2>
+        <div class="field">
+          <label for="search">Search</label>
+          <input id="search" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Name, notes, or writer">
+        </div>
+        <button type="button" class="download" id="download">Download spreadsheet</button>
+        <ul id="cards"></ul>
+      </section>
+      <p id="live" class="sr-only" role="status"></p>
+    </section>
+  </main>
+
+  <script>
+    // ---- Swap these when the office leaves the demo ----
+    const AUTH_MODE = "demo"; // "demo" or "google"
+    const GOOGLE_CLIENT_ID = "";
+    const BACKEND = "local"; // "local" or "appscript"
+    const APPS_SCRIPT_URL = "";
+    // ----------------------------------------------------
+
+    const ALLOWLIST = [
+      { name: "Elder Ahn", email: "elder.ahn@mommercy.org" },
+      { name: "Kathy", email: "kathy@mommercy.org" },
+      { name: "Sean", email: "sean@mommercy.org" }
+    ];
+
+    const SESSION_KEY = "mom.calllog.session.v1";
+    const ENTRIES_KEY = "mom.calllog.entries.v1";
+    const MAX_WHO = 200;
+    const MAX_NOTES = 4000;
+
+    const signIn = document.getElementById("sign-in");
+    const log = document.getElementById("log");
+    const choices = document.getElementById("choices");
+    const hint = document.getElementById("hint");
+    const signInMessage = document.getElementById("sign-in-message");
+    const writerName = document.getElementById("writer-name");
+    const form = document.getElementById("form");
+    const whoInput = document.getElementById("who");
+    const whenInput = document.getElementById("when");
+    const notesInput = document.getElementById("notes");
+    const formMessage = document.getElementById("form-message");
+    const saveButton = document.getElementById("save");
+    const searchInput = document.getElementById("search");
+    const downloadButton = document.getElementById("download");
+    const cards = document.getElementById("cards");
+    const live = document.getElementById("live");
+    const switchButton = document.getElementById("switch");
+
+    let allEntries = [];
+    let saving = false;
+    let savedTimer = 0;
+
+    function storageGet(key) {
+      try { return localStorage.getItem(key); }
+      catch (err) { return null; }
+    }
+
+    function storageSet(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function newId() {
+      const bytes = new Uint8Array(16);
+      if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else {
+        for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      }
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-" + hex.slice(12, 16) + "-" + hex.slice(16, 20) + "-" + hex.slice(20);
+    }
+
+    function knownPerson(person) {
+      if (!person || !person.email || !person.name) return null;
+      return ALLOWLIST.find((item) => item.email === person.email && item.name === person.name) || null;
+    }
+
+    function getSession() {
+      try {
+        const person = JSON.parse(storageGet(SESSION_KEY) || "null");
+        const known = knownPerson(person);
+        if (!known) return null;
+        return {
+          name: known.name,
+          email: known.email,
+          idToken: person.idToken || ""
+        };
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function setSession(person) {
+      storageSet(SESSION_KEY, JSON.stringify({
+        name: person.name,
+        email: person.email,
+        idToken: person.idToken || ""
+      }));
+    }
+
+    function clearSession() {
+      try { localStorage.removeItem(SESSION_KEY); }
+      catch (err) { /* private mode */ }
+    }
+
+    function ago(hours, minutes) {
+      const date = new Date(Date.now() - (hours * 60 + minutes) * 60 * 1000);
+      date.setSeconds(0, 0);
+      return date.toISOString();
+    }
+
+    function sampleCalls() {
+      return [
+        {
+          id: "seed-01",
+          at: ago(1, 12),
+          who: "Grace Park",
+          notes: "Donor. Called to confirm her year-end gift arrived. She asked that the thank-you note go to her daughter, Hannah Park, this year. I told her a letter would go out by Friday.",
+          writer: "Kathy",
+          writerEmail: "kathy@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-02",
+          at: ago(3, 5),
+          who: "(903) 555-0142",
+          notes: "Robert Hale called from this number. He wants to donate a 2012 cargo van for supply runs. I said someone would call him tomorrow about the title.",
+          writer: "Sean",
+          writerEmail: "sean@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-03",
+          at: ago(20, 40),
+          who: "Pastor Luis Ortega",
+          notes: "Missionary in Oaxaca. The clinic internet has been down for three days. He can still get texts. Please resend the medicine supply list.",
+          writer: "Elder Ahn",
+          writerEmail: "elder.ahn@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-04",
+          at: ago(26, 15),
+          who: "Grace Kim",
+          notes: "Volunteer at First Presbyterian. Four people can come Saturday, 8 to noon, to pack medical supplies. They need the door code before they drive over.",
+          writer: "Kathy",
+          writerEmail: "kathy@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-05",
+          at: ago(44, 20),
+          who: "Horizon Medical Supply",
+          notes: "Vendor. Invoice 4412 is 12 days past due. They will drop the late fee if we pay by the 15th. I left the invoice on the desk.",
+          writer: "Sean",
+          writerEmail: "sean@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-06",
+          at: ago(50, 0),
+          who: "Naomi Park",
+          notes: "Donor. She wants to give monthly instead of one large check. Please ask Kathy to send her the giving form.",
+          writer: "Elder Ahn",
+          writerEmail: "elder.ahn@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-07",
+          at: ago(68, 25),
+          who: "James and Ruth Abebe",
+          notes: "Missionaries in Addis. Their baby is home from the hospital. They asked us to thank the prayer team. They did not ask for money.",
+          writer: "Kathy",
+          writerEmail: "kathy@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-08",
+          at: ago(75, 10),
+          who: "City water office",
+          notes: "Vendor, utility. The shutoff notice was a mistake. The account is current. Reference number 88341. Nothing to pay.",
+          writer: "Sean",
+          writerEmail: "sean@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-09",
+          at: ago(92, 35),
+          who: "Helen Cho",
+          notes: "Volunteer driver. She cannot do the Tuesday delivery route next week. Her grandson will cover it if we text him the route sheet.",
+          writer: "Elder Ahn",
+          writerEmail: "elder.ahn@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-10",
+          at: ago(100, 5),
+          who: "Daniel Okonkwo",
+          notes: "Donor. Pledged $2,000 for winter coats. The check is in the mail. He asked that we not put his name in the newsletter.",
+          writer: "Kathy",
+          writerEmail: "kathy@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-11",
+          at: ago(118, 45),
+          who: "Sister June, St. Brigid",
+          notes: "The parish hall is free on December 20 for the volunteer lunch. She needs a head count by the 16th.",
+          writer: "Sean",
+          writerEmail: "sean@mommercy.org",
+          source: "person"
+        },
+        {
+          id: "seed-12",
+          at: ago(142, 20),
+          who: "Maria Santos",
+          notes: "New volunteer. She speaks Spanish and Korean and is free on Wednesday evenings. I sent her the orientation sheet.",
+          writer: "Kathy",
+          writerEmail: "kathy@mommercy.org",
+          source: "person"
+        }
+      ];
+    }
+
+    function readLocalEntries() {
+      const raw = storageGet(ENTRIES_KEY);
+      if (!raw) {
+        const seeded = sampleCalls();
+        storageSet(ENTRIES_KEY, JSON.stringify(seeded));
+        return seeded.map((entry) => Object.assign({}, entry));
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((entry) => Object.assign({}, entry));
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function writeLocalEntries(entries) {
+      return storageSet(ENTRIES_KEY, JSON.stringify(entries));
+    }
+
+    async function appsScriptRequest(body) {
+      if (!APPS_SCRIPT_URL) throw new Error("The spreadsheet address is not set.");
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+        redirect: "follow"
+      });
+      const text = await response.text();
+      let data;
+      try { data = JSON.parse(text); }
+      catch (err) { throw new Error("Could not read the spreadsheet."); }
+      if (!data || !data.ok) throw new Error((data && data.error) || "Could not reach the spreadsheet.");
+      return data;
+    }
+
+    const store = {
+      async list() {
+        const session = getSession();
+        if (!session) return [];
+        if (BACKEND === "appscript") {
+          const data = await appsScriptRequest({ action: "list", idToken: session.idToken });
+          return data.entries || [];
+        }
+        return readLocalEntries();
+      },
+      async add(draft) {
+        const session = getSession();
+        if (!session) throw new Error("Sign in first.");
+        if (BACKEND === "appscript") {
+          const data = await appsScriptRequest({
+            action: "add",
+            idToken: session.idToken,
+            who: draft.who,
+            notes: draft.notes,
+            at: draft.at
+          });
+          return data.entry;
+        }
+        const entry = {
+          id: newId(),
+          at: draft.at,
+          who: draft.who,
+          notes: draft.notes,
+          writer: session.name,
+          writerEmail: session.email,
+          source: "person"
+        };
+        const entries = readLocalEntries();
+        entries.push(entry);
+        if (!writeLocalEntries(entries)) throw new Error("Could not save on this browser.");
+        return Object.assign({}, entry);
+      }
+    };
+
+    function decodeBase64Url(value) {
+      const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
+      return decodeURIComponent(Array.from(atob(padded), (char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
+    }
+
+    function personFromGoogleCredential(credential) {
+      const payload = JSON.parse(decodeBase64Url(credential.split(".")[1]));
+      if (!payload.email || payload.email_verified !== true) return null;
+      const known = ALLOWLIST.find((item) => item.email.toLowerCase() === String(payload.email).toLowerCase());
+      if (!known) return null;
+      return { name: known.name, email: known.email, idToken: credential };
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function startGoogleSignIn() {
+      signInMessage.textContent = "";
+      if (!GOOGLE_CLIENT_ID) {
+        signInMessage.textContent = "Google sign-in is not set up yet.";
+        return;
+      }
+      await loadScript("https://accounts.google.com/gsi/client");
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          const person = personFromGoogleCredential(response.credential);
+          if (!person) {
+            signInMessage.textContent = "That Google account is not on the call log list.";
+            return;
+          }
+          setSession(person);
+          showLog();
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      google.accounts.id.prompt();
+    }
+
+    function renderSignIn() {
+      choices.textContent = "";
+      if (AUTH_MODE === "google") {
+        hint.textContent = "Use the Google account on the office list.";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Sign in with Google";
+        button.addEventListener("click", () => {
+          startGoogleSignIn().catch(() => {
+            signInMessage.textContent = "Google sign-in did not open.";
+          });
+        });
+        choices.appendChild(button);
+        return;
+      }
+      hint.textContent = "Tap your name. Google sign-in can replace this later.";
+      ALLOWLIST.forEach((person) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = person.name;
+        button.addEventListener("click", () => {
+          setSession(person);
+          showLog();
+        });
+        choices.appendChild(button);
+      });
+    }
+
+    function setWhenToNow() {
+      const date = new Date();
+      const pad = (value) => String(value).padStart(2, "0");
+      whenInput.value = date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    }
+
+    function readWhen() {
+      if (!whenInput.value) return new Date().toISOString();
+      const date = new Date(whenInput.value);
+      if (Number.isNaN(date.getTime())) return new Date().toISOString();
+      return date.toISOString();
+    }
+
+    function formatWhen(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return String(iso || "");
+      return date.toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      });
+    }
+
+    function formatCsvWhen(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return String(iso || "");
+      const pad = (value) => String(value).padStart(2, "0");
+      return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    }
+
+    function byNewest(a, b) {
+      if (a.at === b.at) return 0;
+      return a.at < b.at ? 1 : -1;
+    }
+
+    function renderCards() {
+      const query = searchInput.value.trim().toLowerCase();
+      const shown = allEntries.slice().sort(byNewest).filter((entry) => {
+        if (!query) return true;
+        return [entry.who, entry.notes, entry.writer].some((value) => String(value || "").toLowerCase().includes(query));
+      });
+      cards.textContent = "";
+      if (!shown.length) {
+        const item = document.createElement("li");
+        const note = document.createElement("p");
+        note.className = "empty";
+        note.textContent = query ? "Nothing matches that." : "No calls yet.";
+        item.appendChild(note);
+        cards.appendChild(item);
+        return;
+      }
+      shown.forEach((entry) => {
+        const item = document.createElement("li");
+        const card = document.createElement("article");
+        card.className = "card";
+        const who = document.createElement("h3");
+        who.textContent = entry.who;
+        const when = document.createElement("p");
+        when.className = "when";
+        when.textContent = formatWhen(entry.at);
+        const by = document.createElement("p");
+        by.className = "by";
+        by.textContent = "Written by " + entry.writer;
+        const notes = document.createElement("p");
+        notes.className = "notes";
+        notes.textContent = entry.notes;
+        card.appendChild(who);
+        card.appendChild(when);
+        card.appendChild(by);
+        card.appendChild(notes);
+        item.appendChild(card);
+        cards.appendChild(item);
+      });
+    }
+
+    function showSignIn() {
+      clearSession();
+      whoInput.value = "";
+      notesInput.value = "";
+      searchInput.value = "";
+      formMessage.textContent = "";
+      signInMessage.textContent = "";
+      setWhenToNow();
+      log.hidden = true;
+      signIn.hidden = false;
+      window.scrollTo(0, 0);
+    }
+
+    async function showLog() {
+      const session = getSession();
+      if (!session) {
+        showSignIn();
+        return;
+      }
+      writerName.textContent = session.name;
+      signIn.hidden = true;
+      log.hidden = false;
+      formMessage.textContent = "";
+      window.scrollTo(0, 0);
+      try {
+        allEntries = await store.list();
+      } catch (err) {
+        allEntries = [];
+        formMessage.textContent = "Could not load calls.";
+      }
+      renderCards();
+      setWhenToNow();
+    }
+
+    function markInvalid(field, invalid) {
+      if (invalid) field.setAttribute("aria-invalid", "true");
+      else field.removeAttribute("aria-invalid");
+    }
+
+    function showSaved() {
+      saveButton.textContent = "Saved";
+      live.textContent = "Saved.";
+      window.clearTimeout(savedTimer);
+      savedTimer = window.setTimeout(() => {
+        saveButton.textContent = "Save";
+      }, 1600);
+    }
+
+    async function onSubmit(event) {
+      event.preventDefault();
+      if (saving) return;
+      const who = whoInput.value.trim();
+      const notes = notesInput.value.trim();
+      markInvalid(whoInput, !who || who.length > MAX_WHO);
+      markInvalid(notesInput, !notes || notes.length > MAX_NOTES);
+      if (!who || !notes) {
+        formMessage.textContent = "Add a name and what happened.";
+        live.textContent = formMessage.textContent;
+        (who ? notesInput : whoInput).focus();
+        return;
+      }
+      if (who.length > MAX_WHO) {
+        formMessage.textContent = "That name is too long.";
+        live.textContent = formMessage.textContent;
+        whoInput.focus();
+        return;
+      }
+      if (notes.length > MAX_NOTES) {
+        formMessage.textContent = "That note is too long.";
+        live.textContent = formMessage.textContent;
+        notesInput.focus();
+        return;
+      }
+      saving = true;
+      saveButton.disabled = true;
+      formMessage.textContent = "";
+      try {
+        const entry = await store.add({ who: who, notes: notes, at: readWhen() });
+        allEntries.push(entry);
+        whoInput.value = "";
+        notesInput.value = "";
+        setWhenToNow();
+        markInvalid(whoInput, false);
+        markInvalid(notesInput, false);
+        renderCards();
+        showSaved();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      } catch (err) {
+        formMessage.textContent = err && err.message ? err.message : "Could not save. Try again.";
+        live.textContent = formMessage.textContent;
+      } finally {
+        saving = false;
+        saveButton.disabled = false;
+      }
+    }
+
+    function csvCell(value) {
+      return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    }
+
+    function toCsv(entries) {
+      const rows = [["When", "Who", "What happened", "Writer"]];
+      entries.slice().sort(byNewest).forEach((entry) => {
+        rows.push([formatCsvWhen(entry.at), entry.who, entry.notes, entry.writer]);
+      });
+      return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+    }
+
+    function downloadCsv() {
+      const csv = toCsv(allEntries);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "MOM-call-log.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+    }
+
+    function registerServiceWorker() {
+      if (location.protocol !== "http:" && location.protocol !== "https:") return;
+      if (!("serviceWorker" in navigator)) return;
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    form.addEventListener("submit", onSubmit);
+    searchInput.addEventListener("input", renderCards);
+    downloadButton.addEventListener("click", downloadCsv);
+    switchButton.addEventListener("click", showSignIn);
+    whoInput.addEventListener("input", () => {
+      formMessage.textContent = "";
+      markInvalid(whoInput, false);
+    });
+    notesInput.addEventListener("input", () => {
+      formMessage.textContent = "";
+      markInvalid(notesInput, false);
+    });
+
+    renderSignIn();
+    registerServiceWorker();
+    if (getSession()) showLog();
+    else showSignIn();
+  </script>
+</body>
+</html>
