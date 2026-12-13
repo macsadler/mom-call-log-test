@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#1164ac">
+<meta name="theme-color" content="#F6F1E7">
 <meta name="robots" content="noindex">
 <meta name="description" content="Call log for Messengers of Mercy (test version).">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,184 +16,220 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
+  /* App colors from Dot's design review (not an official MOM brand guide). */
   :root {
-    --blue: #1164ac; --blue-dark: #0c4f88; --blue-soft: #e8f1fa; --ink: #15202e; --muted: #52627a;
-    --line: #d9e2ee; --bg: #f2f5f9; --card: #ffffff; --warn-bg: #fff5dc; --warn-ink: #6b4a00;
-    --radius: 20px; --shadow: 0 1px 2px rgba(21,32,46,.05), 0 8px 24px rgba(21,32,46,.07);
+    --paper: #F6F1E7; --sheet: #FFFCF6; --ink: #202B33; --muted: #485863;
+    --blue: #173B60; --blue-press: #102D49; --tint: #E8EEF3;
+    --line: #DED3C2; --input-line: #796E60; --focus: #255C88; --brass: #A4773F;
+    --red: #D2342A; --red-text: #B32A21; --error: #9B2C1F; --error-bg: #FBEAE6;
+    --gutter: 20px;
+    --serif: Georgia, "Times New Roman", serif;
   }
+  @media (max-width: 360px) { :root { --gutter: 16px; } }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 19px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
+  body { margin: 0; padding-top: env(safe-area-inset-top); background: var(--paper); color: var(--ink);
+    font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
   [hidden] { display: none !important; }
   button, input, textarea { font: inherit; color: inherit; max-width: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; border: 0; background: none; }
-  :focus-visible { outline: 3px solid rgba(17,100,172,.45); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  h1, h2, h3, p { overflow-wrap: anywhere; }
+  /* MOM red is an accent only: the dove badge, the test-version dot, and small marks below. */
+  input, textarea { caret-color: var(--red); accent-color: var(--red); }
+  ::selection { background: #F6D5D1; }
 
-  .appbar { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-  .appbar-in { max-width: 34rem; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 14px; }
-  .logo { width: 44px; height: 44px; border-radius: 14px; background: var(--blue); color: #fff; display: grid; place-items: center; flex: none; }
-  .logo svg { width: 24px; height: 24px; }
+  /* Masthead: dove, title, account. One 1px x 48px brass rule below it. */
+  .appbar { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); }
+  .appbar-in { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 0 12px; }
+  .dove { width: 44px; height: 44px; border-radius: 50%; flex: none; display: block; }
   .titles { flex: 1; min-width: 0; }
-  .titles h1 { margin: 0; font-size: 1.3rem; line-height: 1.15; letter-spacing: -.01em; }
-  .titles p { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
-  .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--blue-soft); color: var(--blue-dark); font-weight: 700; font-size: .95rem; display: grid; place-items: center; flex: none; }
-  .avatar.sm { width: 30px; height: 30px; font-size: .72rem; }
+  .titles h1 { margin: 0; font: 400 1.875rem/2.125rem var(--serif); color: var(--blue); }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1rem; display: grid; place-items: center; flex: none; }
+  .rule { width: 48px; height: 1px; background: var(--brass); margin: 0 0 4px; }
+  .menu { position: absolute; right: 0; top: 66px; z-index: 10; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 5px rgb(32 43 51 / .07); padding: 16px; min-width: 230px; }
+  .menu p { margin: 0 0 12px; font-size: 1rem; line-height: 1.4375; color: var(--muted); }
+  .menu p b { color: var(--ink); display: block; font-size: 1.0625rem; }
+  .menu button { width: 100%; min-height: 48px; border-radius: 12px; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1.0625rem; }
 
-  main { max-width: 34rem; margin: 0 auto; padding: 18px 16px calc(48px + env(safe-area-inset-bottom)); }
-  .testflag { display: inline-block; margin: 2px 4px 16px; padding: 5px 12px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: .8rem; font-weight: 700; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px var(--gutter) calc(48px + env(safe-area-inset-bottom)); }
+  main > * + *, #app > * + * { margin-top: 24px; }
+  .testflag::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--red); }
+  .testflag { display: inline-block; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--tint); color: var(--muted); border: 1px solid var(--line); font-size: .9375rem; line-height: 1.4; font-weight: 600; }
+  .offline { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--error-bg); color: var(--error); font-weight: 600; font-size: 1rem; line-height: 1.4375; }
 
-  .panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 20px 24px; }
-  .panel h2 { margin: 0; font-size: 1.45rem; letter-spacing: -.015em; }
-  .signed { margin: 6px 0 0; color: var(--muted); font-size: .95rem; }
-  .signed b { color: var(--ink); }
-  .field { margin-top: 20px; }
-  label, .label { display: block; margin: 0 0 8px; font-weight: 700; font-size: 1rem; }
-  input[type=text], input[type=search], input[type=datetime-local], textarea {
-    display: block; width: 100%; min-width: 0; margin: 0; padding: 15px 16px; background: #fbfcfe; border: 1.5px solid var(--line);
-    border-radius: 14px; font-size: 1.12rem; -webkit-appearance: none; appearance: none; }
-  input[type=datetime-local] { -webkit-appearance: auto; appearance: auto; min-height: 56px; }
-  textarea { min-height: 140px; resize: vertical; }
-  input::placeholder, textarea::placeholder { color: #7a889c; }
-  input:focus, textarea:focus { outline: none; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 4px rgba(17,100,172,.14); }
-  .when-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: #fbfcfe; }
-  .when-row span { font-size: 1.12rem; font-weight: 600; }
-  .link { color: var(--blue); font-weight: 700; padding: 6px 2px; font-size: 1rem; }
-  .primary { display: block; width: 100%; margin-top: 22px; min-height: 60px; border-radius: 16px; background: var(--blue); color: #fff; font-size: 1.2rem; font-weight: 700; box-shadow: 0 8px 18px rgba(17,100,172,.25); }
-  .primary:active { background: var(--blue-dark); box-shadow: none; }
+  /* Cards: sheets of paper */
+  .panel, .card { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 5px rgb(32 43 51 / .07); }
+  .panel { padding: 18px; }
+
+  /* Buttons and fields */
+  .primary { display: block; width: 100%; min-height: 66px; padding: 0 20px; border-radius: 14px; background: var(--blue); color: #fff; font-size: 1.1875rem; line-height: 1.5; font-weight: 700; }
+  .primary:active { background: var(--blue-press); }
   .primary:disabled { opacity: .7; }
-  .secondary { display: block; width: 100%; min-height: 56px; border-radius: 16px; background: #fff; color: var(--blue); border: 1.5px solid var(--blue); font-size: 1.08rem; font-weight: 700; }
-  .msg { margin: 14px 0 0; color: #a12a2a; font-weight: 700; font-size: 1rem; }
+  .secondary { display: block; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 14px; background: transparent; color: var(--blue); border: 1.5px solid var(--blue); font-size: 1.0625rem; line-height: 1.4; font-weight: 600; }
+  .secondary:active { background: var(--tint); }
+  .ghost { min-height: 48px; border-radius: 14px; color: var(--blue); font-weight: 600; font-size: 1.0625rem; }
+  .field { margin: 0; }
+  .field + .field { margin-top: 18px; }
+  label, .label { display: block; margin: 0 0 6px; font-weight: 600; font-size: 1.0625rem; line-height: 1.4118; }
+  input[type=text], input[type=search], input[type=datetime-local], textarea {
+    display: block; width: 100%; min-width: 0; margin: 0; padding: 12px 14px; min-height: 56px; background: var(--sheet); color: var(--ink);
+    border: 1.5px solid var(--input-line); border-radius: 12px; font-size: 1.125rem; line-height: 1.5; -webkit-appearance: none; appearance: none; }
+  input[type=datetime-local] { -webkit-appearance: auto; appearance: auto; }
+  textarea { min-height: 132px; resize: vertical; }
+  input::placeholder, textarea::placeholder { color: #6B6155; opacity: 1; }
+  input:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .when-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 48px; font-size: 1.125rem; }
+  .when-row .dot { color: var(--muted); }
+  .link { min-height: 48px; padding: 0 14px; border-radius: 12px; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1.0625rem; }
+  .msg { margin: 12px 0 0; color: var(--error); font-weight: 600; font-size: 1rem; line-height: 1.4375; }
   .msg:empty { display: none; }
+  .form-actions { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 18px -18px -18px; padding: 12px 18px 18px; background: var(--sheet); border-radius: 0 0 14px 14px; }
 
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 36px 4px 0; }
-  .section-head h2 { margin: 0; font-size: 1.45rem; letter-spacing: -.015em; }
-  .count { color: var(--muted); font-size: .95rem; }
-  .search { margin-top: 14px; }
-  .search label { padding: 0 4px; }
-  #cards { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
-  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 18px 14px; cursor: pointer; transition: transform .08s ease; }
-  .card:active { transform: scale(.99); }
+  /* Sticky toolbar: dove (once stuck), Log a call, Download, search */
+  html { scroll-padding-top: 150px; }
+  .flagwrap { max-width: 640px; margin: 0 auto; padding: 8px var(--gutter) 0; }
+  #stick-sentinel { height: 1px; margin-bottom: -1px; }
+  .toolbar { position: sticky; top: 0; z-index: 6; background: var(--paper); padding: 10px 0; border-bottom: 1px solid transparent; }
+  .toolbar.stuck { box-shadow: 0 2px 5px rgb(32 43 51 / .07); border-bottom-color: var(--line); }
+  .toolbar-in { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); display: grid; gap: 8px; }
+  .toolbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .toolbar-row .primary { flex: 1 1 130px; width: auto; min-height: 56px; padding: 0 12px; }
+  .toolbar-row .dove-sm { display: none; }
+  .toolbar.stuck .dove-sm { display: block; }
+  .secondary.small { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; flex: none; min-height: 48px; padding: 0 14px; font-size: 1rem; line-height: 1.4; margin-left: auto; }
+  .searchrow input { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
+  @media (max-height: 520px) { .toolbar { position: static; } }
+  body.logging .toolbar { position: static; box-shadow: none; border-bottom: 0; }
+  .group-head { margin: 12px 0 0; }
+  .group-head:first-child { margin-top: 0; }
+  .group-head h3 { margin: 0; font-size: 1.0625rem; line-height: 1.4118; font-weight: 600; color: var(--blue); }
+  .more { text-align: center; color: var(--muted); font-size: 1rem; line-height: 1.4375; padding: 8px 0; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .section-head h2 { margin: 0; font-size: 1.0625rem; line-height: 1.4118; font-weight: 600; }
+  .count { color: var(--muted); font-size: 1rem; line-height: 1.4375; }
+  #cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+  #cards > li { margin: 0; }
+  .card { display: block; padding: 18px; cursor: pointer; }
+  .card:active { background: #FBF6EA; }
   .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .card h3 { margin: 0; font-size: 1.22rem; line-height: 1.25; overflow-wrap: anywhere; }
-  .card .when { margin: 4px 0 0; color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
-  .card .notes { margin: 10px 0 0; font-size: 1.04rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  .card-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #edf1f6; }
-  .by { flex: 1; min-width: 0; font-size: .95rem; color: var(--muted); }
+  .card .name { margin: 0; padding-top: 10px; font-size: 1.3125rem; line-height: 1.238; font-weight: 600; flex: 1; min-width: 0; }
+  .edit-btn { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 1.0625rem; }
+  .card .when { margin: 2px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.4375; font-variant-numeric: tabular-nums; }
+  .card .notes { margin: 10px 0 0; font-size: 1.125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .card-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .by, .edited { margin: 0; font-size: 1rem; line-height: 1.4375; color: var(--muted); }
   .by b { color: var(--ink); font-weight: 600; }
-  .chip { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-dark); font-size: .78rem; font-weight: 700; }
-  .edit-btn { flex: none; padding: 8px 16px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-dark); font-weight: 700; font-size: .95rem; }
-  .edited { margin: 6px 0 0; font-size: .85rem; color: var(--muted); font-style: italic; }
-  .empty { padding: 26px 18px; text-align: center; color: var(--muted); background: var(--card); border-radius: var(--radius); }
-  .download-wrap { margin-top: 28px; }
-  .hint { margin: 8px 4px 0; text-align: center; color: var(--muted); font-size: .88rem; }
+  .edited { margin-top: 2px; }
+  .filed { color: var(--red-text); font-weight: 600; }
+  .empty { padding: 24px 18px; text-align: center; color: var(--muted); background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; }
 
-  .gate { text-align: center; padding: 48px 22px; }
-  .gate p { color: var(--muted); }
+  /* Sign-in: one left-aligned panel */
+  .signin { max-width: 420px; padding: 24px; }
+  .signin h2 { margin: 0; font: 400 1.75rem/2.125rem var(--serif); color: var(--blue); }
+  .signin p { margin: 8px 0 0; color: var(--ink); }
+  .signin .msg { margin-top: 16px; }
+  #gis-button { display: flex; justify-content: flex-start; margin-top: 20px; min-height: 44px; }
+  #gate { max-width: 420px; padding: 24px; }
+  #gate h2 { margin: 0; font-size: 1.125rem; line-height: 1.5; font-weight: 600; }
 
-  .sheet-back { position: fixed; inset: 0; z-index: 20; background: rgba(15,24,38,.45); display: flex; align-items: flex-end; justify-content: center; }
-  .sheet { width: 100%; max-width: 34rem; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 24px 24px 0 0; padding: 12px 20px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,.18); }
-  .grab { width: 44px; height: 5px; border-radius: 3px; background: #cfd8e3; margin: 0 auto 14px; }
-  .sheet h2 { margin: 0; font-size: 1.4rem; }
-  .sheet .who-wrote { margin: 6px 0 0; color: var(--muted); font-size: .95rem; }
-  .sheet .actions { display: grid; gap: 10px; margin-top: 22px; }
-  .sheet .actions .primary { margin-top: 0; }
-  .ghost { min-height: 52px; border-radius: 16px; color: var(--muted); font-weight: 700; font-size: 1.05rem; }
+  /* Edit sheet */
+  .sheet-back { position: fixed; inset: 0; z-index: 20; background: rgb(32 43 51 / .45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: 100%; max-width: 640px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--sheet); border-radius: 18px 18px 0 0; padding: 12px var(--gutter) 0; box-shadow: 0 -4px 16px rgb(32 43 51 / .18); }
+  .sheet:focus { outline: none; }
+  .grab { width: 44px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 14px; }
+  .sheet h2 { margin: 0; font-size: 1.3125rem; line-height: 1.238; font-weight: 600; }
+  .sheet h2:focus { outline: none; }
+  .sheet .who-wrote { margin: 4px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.4375; }
+  .sheet form > .field:first-child { margin-top: 18px; }
+  .sheet .actions { position: sticky; bottom: 0; display: grid; gap: 8px; margin-top: 18px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--sheet); }
 
-  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; background: #15202e; color: #fff; padding: 12px 22px; border-radius: 999px; font-weight: 700; font-size: 1rem; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 999px; font-weight: 600; font-size: 1rem; box-shadow: 0 2px 8px rgb(32 43 51 / .25); max-width: calc(100% - 32px); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-  body { padding-top: env(safe-area-inset-top); }
-  .avatar { cursor: pointer; }
-  .signin { text-align: center; padding: 40px 22px 34px; }
-  .signin h2 { font-size: 1.5rem; }
-  .signin p { color: var(--muted); margin: 10px 0 0; }
-  #gis-button { display: flex; justify-content: center; margin-top: 24px; min-height: 44px; }
-  .offline { margin: 0 4px 14px; padding: 10px 14px; border-radius: 14px; background: #fdecec; color: #8a1f1f; font-weight: 700; font-size: .92rem; }
-  .menu { position: absolute; right: 16px; top: 64px; z-index: 10; background: #fff; border-radius: 16px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 14px 16px; min-width: 220px; }
-  .menu p { margin: 0 0 10px; font-size: .95rem; color: var(--muted); }
-  .menu p b { color: var(--ink); display: block; font-size: 1.05rem; }
-  .menu button { width: 100%; min-height: 46px; border-radius: 12px; background: var(--blue-soft); color: var(--blue-dark); font-weight: 700; }
-  .appbar-in { position: relative; }
-  .logo-img { height: 44px; width: auto; flex: none; display: block; }
-  .appbar-in { padding: 10px 20px; }
-  .titles h1 { font-size: 1.15rem; color: var(--muted); font-weight: 600; text-align: left; }
-  .panel { padding: 24px 22px 26px; }
-  .field { margin-top: 22px; }
-  .card { padding: 20px 20px 14px; }
-  #cards { gap: 16px; }
-  .section-head { margin-top: 40px; }
 </style>
 </head>
 <body>
-<header class="appbar">
+<header class="appbar" aria-label="Messengers of Mercy">
   <div class="appbar-in">
-    <img class="logo-img" src="icons/logo-header.png" width="115" height="44" alt="Messengers of Mercy">
+    <img class="dove" src="icons/dove-badge.png" width="44" height="44" alt="">
     <div class="titles"><h1>Call log</h1></div>
     <button class="avatar" id="me-avatar" type="button" aria-label="Account" hidden></button>
     <div class="menu" id="menu" hidden><p>Signed in as <b id="menu-name"></b><span id="menu-email"></span></p><button type="button" id="sign-out">Sign out</button></div>
   </div>
+  <div class="rule" aria-hidden="true"></div>
 </header>
 
-<main>
-  <span class="testflag">Test version · test data only</span>
-  <p class="offline" id="offline" hidden>You're offline. Calls can't be loaded or saved until you're back online.</p>
+<div class="flagwrap"><span class="testflag">Test version · test data only</span></div>
 
-  <section id="gate" class="panel signin">
+<div id="stick-sentinel" aria-hidden="true" hidden></div>
+<div class="toolbar" id="toolbar" hidden>
+  <div class="toolbar-in">
+    <div class="toolbar-row">
+      <img class="dove dove-sm" src="icons/dove-badge.png" width="44" height="44" alt="">
+      <button class="primary" type="button" id="open-log" aria-expanded="false" aria-controls="log-panel">Log a call</button>
+      <button type="button" class="secondary small" id="download" aria-label="Download spreadsheet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Download</span></button>
+    </div>
+    <div class="searchrow">
+      <label class="sr-only" for="search">Search who, what happened, or who logged it</label>
+      <input id="search" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Search who, what, or who logged it">
+    </div>
+  </div>
+</div>
+
+<main>
+  <p class="offline" id="offline" role="status" hidden>You're offline. Calls can't be loaded or saved until you're back online.</p>
+
+  <section id="gate" class="panel">
     <h2>Opening the call log…</h2>
   </section>
 
-  <section id="signin" class="panel signin" hidden>
-    <h2>Sign in</h2>
-    <p>Use your own Google account. Only people on the call log list can open it.</p>
+  <section id="signin" class="panel signin" aria-labelledby="signin-title" hidden>
+    <h2 id="signin-title">Sign in</h2>
+    <p>Use your own Google account to open the call log.</p>
     <div id="gis-button"></div>
     <p class="msg" id="signin-msg" role="status"></p>
   </section>
 
   <div id="app" hidden>
-    <section class="panel" aria-labelledby="log-title">
-      <h2 id="log-title">Log a call</h2>
-      <p class="signed">Signed in as <b id="me-name"></b></p>
+    <section class="panel" id="log-panel" aria-label="Log a call" hidden>
       <form id="form" novalidate>
         <div class="field">
-          <label for="who">Who called</label>
+          <label for="who">Who</label>
           <input id="who" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Name or phone number">
-        </div>
-        <div class="field">
-          <span class="label" id="when-label">When</span>
-          <div class="when-row" id="when-now"><span>Now</span><button type="button" class="link" id="change-time">Change time</button></div>
-          <input id="when" type="datetime-local" step="60" aria-labelledby="when-label" hidden>
         </div>
         <div class="field">
           <label for="notes">What happened</label>
           <textarea id="notes" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="What did they say? What did you promise?"></textarea>
         </div>
+        <div class="field">
+          <span class="label" id="when-label">When</span>
+          <div class="when-row" id="when-now"><span>Now</span><span class="dot" aria-hidden="true">·</span><button type="button" class="link" id="change-time">Change time</button></div>
+          <input id="when" type="datetime-local" step="60" aria-labelledby="when-label" hidden>
+        </div>
         <p class="msg" id="form-msg" role="status"></p>
-        <button class="primary" type="submit" id="save">Save call</button>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="save">Save call</button>
+          <button class="ghost" type="button" id="log-cancel">Cancel</button>
+        </div>
       </form>
     </section>
 
-    <div class="section-head"><h2>Past calls</h2><span class="count" id="count"></span></div>
-    <div class="search">
-      <label for="search">Search calls by who called, what happened, or who wrote it</label>
-      <input id="search" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Type a name or a word">
-    </div>
-    <ul id="cards"></ul>
-    <div class="download-wrap">
-      <button type="button" class="secondary" id="download">Download spreadsheet (Excel)</button>
-      <p class="hint">Every call, as an .xlsx file.</p>
-    </div>
+    <section aria-labelledby="past-title">
+      <div class="section-head"><h2 id="past-title">Calls</h2><span class="count" id="count"></span></div>
+      <ul id="cards"></ul>
+    </section>
   </div>
 </main>
 
 <div class="sheet-back" id="editor" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title" tabindex="-1">
     <div class="grab" aria-hidden="true"></div>
-    <h2 id="edit-title">Edit call</h2>
+    <h2 id="edit-title" tabindex="-1">Edit call</h2>
     <p class="who-wrote" id="edit-writer"></p>
     <form id="edit-form" novalidate>
-      <div class="field"><label for="e-who">Who called</label><input id="e-who" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"></div>
-      <div class="field"><label for="e-when">When</label><input id="e-when" type="datetime-local" step="60"></div>
+      <div class="field"><label for="e-who">Who</label><input id="e-who" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label for="e-notes">What happened</label><textarea id="e-notes" rows="6" autocomplete="off" autocapitalize="sentences"></textarea></div>
+      <div class="field"><label for="e-when">When</label><input id="e-when" type="datetime-local" step="60"></div>
       <p class="msg" id="edit-msg" role="status"></p>
       <div class="actions">
         <button class="primary" type="submit" id="edit-save">Save changes</button>

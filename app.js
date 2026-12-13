@@ -5,7 +5,7 @@
   var MAX_WHO = 200, MAX_NOTES = 4000, FUTURE_SLACK_MS = 10 * 60 * 1000;
   var TOKEN_KEY = "mom.calllog.v3.idtoken";
   var $ = function (id) { return document.getElementById(id); };
-  var me = null, allEntries = [], editing = null, busy = false, toastTimer = 0, pendingRequestId = null, gisReady = false;
+  var me = null, allEntries = [], editing = null, restoreFocusId = null, busy = false, toastTimer = 0, pendingRequestId = null, gisReady = false;
 
   /* ---------- sign-in (Google Identity Services) ---------- */
   function clientIdSet() { return CFG.GOOGLE_CLIENT_ID && CFG.GOOGLE_CLIENT_ID.indexOf("PASTE") !== 0; }
@@ -49,13 +49,13 @@
     });
   }
   function showSignIn(message) {
-    $("gate").hidden = true; $("app").hidden = true; $("signin").hidden = false;
+    $("gate").hidden = true; $("app").hidden = true; $("signin").hidden = false; setToolbar(false);
     $("me-avatar").hidden = true; $("menu").hidden = true;
     $("signin-msg").textContent = message || "";
     if (!clientIdSet()) { $("signin-msg").textContent = "Google sign-in is not set up yet (no client ID in config.js)."; return; }
     initGis().then(function () {
       var box = $("gis-button"); box.textContent = "";
-      google.accounts.id.renderButton(box, { type: "standard", theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", width: 280 });
+      google.accounts.id.renderButton(box, { type: "standard", theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", });
       if (!message) google.accounts.id.prompt();
     }).catch(function (err) { $("signin-msg").textContent = err.message; });
   }
@@ -66,7 +66,7 @@
     load();
   }
   function signOut() {
-    clearToken(); me = null; allEntries = [];
+    clearToken(); me = null; allEntries = []; if (!$("log-panel").hidden) closeLog(false);
     try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
     showSignIn("You're signed out.");
   }
@@ -88,7 +88,8 @@
       var data; try { data = JSON.parse(text); } catch (e) { throw new Error("Could not read the call log's answer."); }
       if (!data || !data.ok) {
         var msg = (data && data.error) || "Something went wrong.";
-        var authErr = /sign in|not on the call log list|did not come from this app|not verified|not set up/i.test(msg);
+        if (/not on the call log list/i.test(msg)) msg = "This Google account isn't on the call log list. Try another account.";
+        var authErr = /sign in|call log list|did not come from this app|not verified|not set up/i.test(msg);
         throw Object.assign(new Error(msg), { auth: authErr });
       }
       return data;
@@ -115,6 +116,7 @@
   function initials(name) { return String(name || "").split(/\s+/).filter(Boolean).filter(function (w) { return w !== "Elder"; }).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join(""); }
   function byNewest(a, b) { return a.at === b.at ? 0 : (a.at < b.at ? 1 : -1); }
   function assistantOf(e) { var s = String(e.source || ""); return s.indexOf("assistant:") === 0 ? s.slice(10) : ""; }
+  function cssEsc(v) { return (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, "\\$&"); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function toast(text) { var t = $("toast"); t.textContent = text; t.hidden = false; $("live").textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 1800); }
   function resetWhen() { $("when").hidden = true; $("when").value = ""; $("when-now").hidden = false; }
@@ -130,38 +132,77 @@
   }
 
   /* ---------- render ---------- */
+  /* ---------- list: grouped by date, older calls load as you scroll ---------- */
+  var PAGE = 50, LAZY_ABOVE = 300, visibleLimit = PAGE, shownList = [], renderedUpTo = 0, lastGroup = "", moreObserver = null;
+  function groupLabel(iso) {
+    var d = new Date(iso); if (isNaN(d.getTime())) return "Earlier";
+    var now = new Date();
+    if (sameDay(d, now)) return "Today";
+    if (sameDay(d, new Date(now.getTime() - 86400000))) return "Yesterday";
+    return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+  function makeCard(e) {
+    var li = el("li", ""), card = el("div", "card"); card.tabIndex = 0; card.setAttribute("role", "button");
+    card.setAttribute("data-id", e.id); card.setAttribute("aria-label", "Edit call with " + e.who + ", " + formatWhen(e.at));
+    var top = el("div", "card-top");
+    top.appendChild(el("h4", "name", e.who));
+    top.appendChild(el("span", "edit-btn", "Edit")); // looks like a button; the whole card is the one focus stop
+    card.appendChild(top);
+    card.appendChild(el("p", "when", formatWhen(e.at)));
+    card.appendChild(el("p", "notes", e.notes));
+    var foot = el("div", "card-foot"), a = assistantOf(e), by = el("p", "by");
+    if (a) { by.appendChild(document.createTextNode("For ")); by.appendChild(el("b", "", e.writer)); by.appendChild(document.createTextNode(" \u00b7 ")); by.appendChild(el("span", "filed", "Filed by " + a)); }
+    else { by.appendChild(document.createTextNode("Logged by ")); by.appendChild(el("b", "", e.writer)); }
+    foot.appendChild(by);
+    if (e.editedBy) foot.appendChild(el("p", "edited", "Edited by " + e.editedBy + (e.editedAt ? " \u00b7 " + formatWhen(e.editedAt) : "")));
+    card.appendChild(foot);
+    card.addEventListener("click", function () { openEditor(e); });
+    card.addEventListener("keydown", function (ev) { if (ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openEditor(e); } });
+    li.appendChild(card); return li;
+  }
+  function appendCards(limit) {
+    var list = $("cards");
+    for (var i = renderedUpTo; i < limit; i++) {
+      var e = shownList[i], g = groupLabel(e.at);
+      if (g !== lastGroup) { lastGroup = g; var gh = el("li", "group-head"); gh.appendChild(el("h3", "", g)); list.appendChild(gh); }
+      list.appendChild(makeCard(e));
+    }
+    renderedUpTo = limit;
+    if (limit < shownList.length) {
+      list.appendChild(el("li", "more", "Showing " + limit + " of " + shownList.length + " calls. Older calls load as you scroll."));
+      watchMore();
+    }
+  }
+  function watchMore() {
+    if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
+    var m = $("cards").querySelector(".more"); if (!m) return;
+    if ("IntersectionObserver" in window) {
+      moreObserver = new IntersectionObserver(function (entries) { if (entries.some(function (x) { return x.isIntersecting; })) loadMore(); }, { rootMargin: "800px 0px" });
+      moreObserver.observe(m);
+    } else { loadMore(true); }
+  }
+  function loadMore(all) {
+    if (renderedUpTo >= shownList.length) return;
+    var m = $("cards").querySelector(".more"); if (m) m.remove();
+    visibleLimit = all ? shownList.length : Math.min(renderedUpTo + PAGE, shownList.length);
+    appendCards(visibleLimit);
+  }
   function renderCards() {
     var q = $("search").value.trim().toLowerCase();
-    var shown = allEntries.slice().sort(byNewest).filter(function (e) {
+    shownList = allEntries.slice().sort(byNewest).filter(function (e) {
       return !q || [e.who, e.notes, e.writer, e.editedBy].some(function (v) { return String(v || "").toLowerCase().indexOf(q) !== -1; });
     });
     $("count").textContent = allEntries.length === 1 ? "1 call" : allEntries.length + " calls";
-    var list = $("cards"); list.textContent = "";
-    if (!shown.length) { list.appendChild(el("li", "empty", q ? "Nothing matches \u201c" + $("search").value.trim() + "\u201d." : "No calls yet.")); return; }
-    shown.forEach(function (e) {
-      var li = el("li", "card"); li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-label", "Open call with " + e.who);
-      var top = el("div", "card-top"), head = el("div");
-      head.appendChild(el("h3", "", e.who)); head.appendChild(el("p", "when", formatWhen(e.at)));
-      top.appendChild(head); li.appendChild(top);
-      li.appendChild(el("p", "notes", e.notes));
-      if (e.editedBy) li.appendChild(el("p", "edited", "Edited by " + e.editedBy + (e.editedAt ? " · " + formatWhen(e.editedAt) : "")));
-      var foot = el("div", "card-foot");
-      foot.appendChild(el("div", "avatar sm", initials(e.writer)));
-      var by = el("div", "by"); by.appendChild(document.createTextNode("Written by ")); by.appendChild(el("b", "", e.writer));
-      var a = assistantOf(e); if (a) by.appendChild(el("span", "chip", "filed by " + a));
-      foot.appendChild(by);
-      var edit = el("button", "edit-btn", "Edit"); edit.type = "button";
-      edit.addEventListener("click", function (ev) { ev.stopPropagation(); openEditor(e); });
-      foot.appendChild(edit); li.appendChild(foot);
-      li.addEventListener("click", function () { openEditor(e); });
-      li.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openEditor(e); } });
-      list.appendChild(li);
-    });
+    var list = $("cards"); list.textContent = ""; lastGroup = ""; renderedUpTo = 0;
+    if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
+    if (!shownList.length) { list.appendChild(el("li", "empty", q ? "Nothing matches \u201c" + $("search").value.trim() + "\u201d." : "No calls yet.")); return; }
+    appendCards(shownList.length > LAZY_ABOVE ? Math.min(Math.max(visibleLimit, PAGE), shownList.length) : shownList.length);
+    if (restoreFocusId) { var back = list.querySelector('.card[data-id="' + cssEsc(restoreFocusId) + '"]'); restoreFocusId = null; if (back) back.focus({ preventScroll: true }); }
   }
 
   function showApp() {
-    $("gate").hidden = true; $("signin").hidden = true; $("app").hidden = false;
-    $("me-name").textContent = me.name; $("me-avatar").textContent = initials(me.name); $("me-avatar").hidden = false;
+    $("gate").hidden = true; $("signin").hidden = true; $("app").hidden = false; setToolbar(true);
+    $("me-avatar").textContent = initials(me.name); $("me-avatar").hidden = false;
     $("menu-name").textContent = me.name; $("menu-email").textContent = me.email;
     renderCards();
   }
@@ -197,21 +238,52 @@
     api("add", { who: who, notes: notes, at: at, tz: tz(), requestId: pendingRequestId }).then(function (data) {
       var entry = data.entry;
       if (!allEntries.some(function (x) { return x.id === entry.id; })) allEntries.push(entry);
-      pendingRequestId = null; $("who").value = ""; $("notes").value = ""; resetWhen(); renderCards();
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      pendingRequestId = null; closeLog(true); renderCards();
       toast("Call saved");
     }).catch(function (err) { handleError(err, $("form-msg")); })
       .then(function () { busy = false; $("save").disabled = false; $("save").textContent = "Save call"; });
   }
 
+  function setToolbar(on) { $("toolbar").hidden = !on; $("stick-sentinel").hidden = !on; if (!on) $("toolbar").classList.remove("stuck"); }
+  function openLog() {
+    document.body.classList.add("logging"); window.scrollTo(0, 0);
+    $("log-panel").hidden = false; $("open-log").hidden = true; $("open-log").setAttribute("aria-expanded", "true");
+    $("who").focus();
+  }
+  function closeLog(toButton) {
+    document.body.classList.remove("logging");
+    $("who").value = ""; $("notes").value = ""; $("form-msg").textContent = ""; pendingRequestId = null; resetWhen();
+    $("log-panel").hidden = true; $("open-log").hidden = false; $("open-log").setAttribute("aria-expanded", "false");
+    if (toButton) { $("open-log").focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  }
+
   function openEditor(e) {
     editing = e;
-    $("edit-writer").textContent = "Written by " + e.writer + (assistantOf(e) ? " (filed by " + assistantOf(e) + ")" : "") + ". The writer can't be changed.";
+    var a = assistantOf(e);
+    $("edit-writer").textContent = (a ? "For " + e.writer + " \u00b7 Filed by " + a : "Logged by " + e.writer) + ". The writer can't be changed.";
     $("e-who").value = e.who; $("e-notes").value = e.notes;
     var d = new Date(e.at); $("e-when").value = isNaN(d.getTime()) ? "" : toLocalInput(d);
     $("edit-msg").textContent = ""; $("editor").hidden = false; document.body.style.overflow = "hidden";
+    $("edit-title").focus({ preventScroll: true });
   }
-  function closeEditor() { editing = null; $("editor").hidden = true; document.body.style.overflow = ""; }
+  function closeEditor() {
+    var id = editing && editing.id; editing = null; $("editor").hidden = true; document.body.style.overflow = "";
+    if (id) { var c = document.querySelector('#cards .card[data-id="' + cssEsc(id) + '"]'); if (c) c.focus({ preventScroll: true }); else restoreFocusId = id; }
+  }
+  function trapTab(ev) {
+    if (ev.key !== "Tab" || $("editor").hidden) return;
+    var f = Array.prototype.filter.call($("sheet").querySelectorAll("input, textarea, button"), function (n) { return !n.disabled && !n.hidden && n.offsetParent !== null; });
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+    if (ev.shiftKey && (cur === first || cur === $("edit-title") || cur === $("sheet"))) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && cur === last) { ev.preventDefault(); first.focus(); }
+    else if (!$("sheet").contains(cur)) { ev.preventDefault(); first.focus(); }
+  }
+  // Keep the field being typed in, and the Save button, above the on-screen keyboard.
+  function keepVisible(ev) {
+    var t = ev.target; if (!t || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+    setTimeout(function () { try { t.scrollIntoView({ block: "center", behavior: "auto" }); } catch (e) {} }, 300);
+  }
 
   function onEditSave(ev) {
     ev.preventDefault(); if (busy || !editing) return;
@@ -230,7 +302,7 @@
     api("update", { id: editing.id, who: who, notes: notes, at: at, tz: tz() }).then(function (data) {
       var saved = data.entry;
       allEntries = allEntries.map(function (x) { return x.id === saved.id ? saved : x; });
-      closeEditor(); renderCards(); toast("Changes saved");
+      var sid = saved.id; closeEditor(); restoreFocusId = sid; renderCards(); toast("Changes saved");
     }).catch(function (err) { if (err && err.auth) closeEditor(); handleError(err, $("edit-msg")); })
       .then(function () { busy = false; $("edit-save").disabled = false; $("edit-save").textContent = "Save changes"; });
   }
@@ -281,12 +353,16 @@
 
   /* ---------- wire up ---------- */
   $("form").addEventListener("submit", onSave);
+  $("open-log").addEventListener("click", openLog);
+  $("log-cancel").addEventListener("click", function () { closeLog(true); });
+  document.addEventListener("keydown", trapTab);
+  document.addEventListener("focusin", keepVisible);
   $("edit-form").addEventListener("submit", onEditSave);
   $("edit-cancel").addEventListener("click", closeEditor);
   $("editor").addEventListener("click", function (ev) { if (ev.target === $("editor")) closeEditor(); });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("editor").hidden) closeEditor(); });
   $("change-time").addEventListener("click", function () { $("when").value = toLocalInput(new Date()); $("when").max = toLocalInput(new Date(Date.now() + FUTURE_SLACK_MS)); $("when-now").hidden = true; $("when").hidden = false; $("when").focus(); });
-  $("search").addEventListener("input", renderCards);
+  $("search").addEventListener("input", function () { visibleLimit = PAGE; renderCards(); });
   $("download").addEventListener("click", downloadXlsx);
   ["who", "notes"].forEach(function (id) { $(id).addEventListener("input", function () { $("form-msg").textContent = ""; pendingRequestId = null; }); });
   $("me-avatar").addEventListener("click", function (ev) { ev.stopPropagation(); $("menu").hidden = !$("menu").hidden; });
@@ -297,6 +373,9 @@
   window.addEventListener("offline", onlineState);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && me && !busy && $("editor").hidden) load(); });
   onlineState();
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (es) { var e = es[es.length - 1]; $("toolbar").classList.toggle("stuck", !e.isIntersecting && e.boundingClientRect.top < 0); }).observe($("stick-sentinel"));
+  }
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("sw.js").catch(function () {});

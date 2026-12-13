@@ -1,8 +1,8 @@
 /* MOM Call Log service worker: caches the app shell only. Calls to the
    Backend and to Google sign-in always go to the network. */
-var CACHE = "mom-call-log-v3-2";
+var CACHE = "mom-call-log-v4-1";
 var SHELL = ["./", "index.html", "app.js", "config.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/logo-header.png"];
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/dove-badge.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
